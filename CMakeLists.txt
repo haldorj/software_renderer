@@ -6,7 +6,8 @@ add_executable(game
     src/game.c
     src/game.h
     src/main.c
-    src/utils.h
+	src/core/arena.h
+    src/core/utils.h
 )
 
 target_compile_options(game PRIVATE

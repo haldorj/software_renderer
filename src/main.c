@@ -1,11 +1,11 @@
 #include "game.h"
-#include "utils.h"
+#include "core/utils.h"
 #include <assert.h>
+#include <stdio.h>
 
 #ifndef UNICODE
 #define UNICODE
 #endif
-#include <stdio.h>
 #include <windows.h>
 
 static void win32_set_bitmap_info(BITMAPINFO* bitmap_info, int width, int height);

@@ -1,6 +1,7 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include "core/arena.h"
 #include <stdint.h>
 
 typedef struct
@@ -13,6 +14,8 @@ typedef struct
 
 typedef struct
 {
+    Arena permanent_storage;
+    
     uint32_t fps;
 
     Color* display;
@@ -25,7 +28,7 @@ typedef struct
 } Game;
 
 void game_init(Game* game);
-void game_render(const Game* game);
-void game_shutdown(const Game* game);
+void game_render(Game* game);
+void game_shutdown(Game* game);
 
 #endif

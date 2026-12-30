@@ -1,23 +1,18 @@
 #include "game.h"
-#include "utils.h"
-
+#include "core/utils.h"
 #include <assert.h>
-#include <math.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
-enum Display
+enum
 {
     fps = 60,
-    width = 64,
-    height = 64,
-};
+    display_width = 64,
+    display_height = 64,
 
-enum Audio
-{
-    channels = 2,
-    sample_rate = 44100,
+    audio_channels = 2,
+    audio_sample_rate = 44100,
 };
 
 typedef struct
@@ -26,7 +21,7 @@ typedef struct
     int y;
 } Point;
 
-#define DISPLAY_SIZE (width * height * sizeof(Color))
+#define DISPLAY_SIZE (display_width * display_height * sizeof(Color))
 
 #define BLACK (Color){ .r = 0, .g = 0, .b = 0, .a = 255, }
 #define WHITE (Color){ .r = 255, .g = 255, .b = 255, .a = 255, }
@@ -35,7 +30,7 @@ typedef struct
 #define BLUE (Color){ .r = 0, .g = 0, .b = 255, .a = 255, }
 #define YELLOW (Color){ .r = 255, .g = 255, .b = 0, .a = 255, }
 
-static_assert(sample_rate % fps == 0, "Sample rate must be divisible by FPS");
+static_assert(audio_sample_rate % fps == 0, "Sample rate must be divisible by FPS");
 
 static void draw_point(const Game* game, const Point point, const Color color)
 {
@@ -48,7 +43,7 @@ static void draw_point(const Game* game, const Point point, const Color color)
         return;
     }
 
-    game->display[point.y * width + point.x] = color;
+    game->display[point.y * display_width + point.x] = color;
 }
 
 static void draw_line(const Game* game, Point start, Point end, const Color color)
@@ -80,7 +75,7 @@ static void draw_line(const Game* game, Point start, Point end, const Color colo
             const Point point = {.x = pixel_x, .y = pixel_y};
             draw_point(game, point, color);
         }
-        
+
         error += 2 * abs(end.y - start.y);
         pixel_y += (end.y > start.y ? 1 : -1) * (error > end.x - start.x);
         error -= 2 * (end.x - start.x) * (error > end.x - start.x);
@@ -90,21 +85,25 @@ static void draw_line(const Game* game, Point start, Point end, const Color colo
 void game_init(Game* game)
 {
     assert(game);
+
+    Arena permanent_storage = {0};
+    arena_init(&permanent_storage, 1024 * 1024);
+    Color* display = arena_alloc(&permanent_storage, display_width * display_height);
     *game = (Game){
+        .permanent_storage = permanent_storage,
         .fps = fps,
-        .display = (Color*)malloc(DISPLAY_SIZE),
-        .display_width = width,
-        .display_height = height,
+        .display = display,
+        .display_width = display_width,
+        .display_height = display_height,
         .audio = NULL,
-        .audio_sample_rate = sample_rate,
-        .audio_channels = channels,
+        .audio_sample_rate = audio_sample_rate,
+        .audio_channels = audio_channels,
     };
 }
 
-void game_render(const Game* game)
+void game_render(Game* game)
 {
     assert(game);
-    (void)game;
 
     // Clear screen
     memset(game->display, 0, DISPLAY_SIZE);
@@ -122,12 +121,8 @@ void game_render(const Game* game)
     draw_point(game, c, WHITE);
 }
 
-void game_shutdown(const Game* game)
+void game_shutdown(Game* game)
 {
     assert(game);
-
-    if (game->display)
-    {
-        free(game->display);
-    }
+    arena_destroy(&game->permanent_storage);
 }
