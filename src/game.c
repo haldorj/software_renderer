@@ -1,48 +1,130 @@
 #include "game.h"
+#include "utils.h"
 #include <assert.h>
+#include <math.h>
+#include <stdbool.h>
+#include <stdlib.h>
 
-#define FPS 60
-#define DISPLAY_WIDTH 800
-#define DISPLAY_HEIGHT 600
-
-#define AUDIO_SAMPLE_RATE 44100
-static_assert(AUDIO_SAMPLE_RATE % FPS == 0, "Sample rate must be divisible by FPS");
-#define AUDIO_CHANNELS 2
-#define AUDIO_CAPACITY (AUDIO_SAMPLE_RATE / FPS * AUDIO_CHANNELS)
-
-void game_init(Game* game)
+enum Display
 {
-    *game = (Game){
-        .fps = FPS,
-        .display = NULL,
-        .display_width = DISPLAY_WIDTH,
-        .display_height = DISPLAY_HEIGHT,
-        .audio = NULL,
-        .audio_sample_rate = AUDIO_SAMPLE_RATE,
-        .audio_channels = AUDIO_CHANNELS,
-    };
-    assert(game != NULL);
-}
+    fps = 60,
+    width = 128,
+    height = 128,
+};
 
-void game_render(Game* game, int x_offset, int y_offset)
+enum Audio
 {
-    if (!game || !game->display)
+    channels = 2,
+    sample_rate = 44100,
+};
+
+typedef struct
+{
+    int x;
+    int y;
+} Point;
+
+#define BLACK (Color){ .r = 0, .g = 0, .b = 0, .a = 255, }
+#define WHITE (Color){ .r = 255, .g = 255, .b = 255, .a = 255, }
+#define GREEN (Color){ .r = 0, .g = 255, .b = 0, .a = 255, }
+#define RED (Color){ .r = 255, .g = 0, .b = 0, .a = 255, }
+#define BLUE (Color){ .r = 0, .g = 0, .b = 255, .a = 255, }
+#define YELLOW (Color){ .r = 255, .g = 255, .b = 0, .a = 255, }
+
+static_assert(sample_rate % fps == 0, "Sample rate must be divisible by FPS");
+
+static void draw_point(const Game* game, const Point point, const Color color)
+{
+    if (point.x >= (int)game->display_width)
+    {
+        return;
+    }
+    if (point.y >= (int)game->display_height)
     {
         return;
     }
 
-    for (uint32_t row = 0; row < game->display_height; ++row)
+    game->display[point.y * width + point.x] = color;
+}
+
+static void draw_line(const Game* game, Point start, Point end, const Color color)
+{
+    const bool steep = abs(start.x - end.x) < abs(start.y - end.y);
+    if (steep)
     {
-        for (uint32_t col = 0; col < game->display_width; ++col)
+        swap_int(&start.x, &start.y);
+        swap_int(&end.x, &end.y);
+    }
+    
+    if (start.x > end.x)
+    {
+        swap_int(&start.x, &end.x);
+        swap_int(&start.y, &end.y);
+    }
+    
+    for (int x = start.x; x <= end.x; ++x)
+    {
+        const float t = (x - start.x) / (float)(end.x - start.x);
+        const int y = (int)roundf(start.y + (end.y - start.y) * t);
+        
+        if (steep)
         {
-            size_t pixel = row * DISPLAY_WIDTH + col;
-            assert(pixel < (size_t)(DISPLAY_WIDTH * DISPLAY_HEIGHT));
-            game->display[pixel] = (Color){
-                .r = (uint8_t)(col + x_offset) % 255,
-                .g = (uint8_t)(row + y_offset) % 255,
-                .b = 0,
-                .a = 255,
-            };
+            const Point point = {.x = y, .y = x};
+            draw_point(game, point, color);
         }
+        else
+        {
+            const Point point = {.x = x, .y = y};
+            draw_point(game, point, color);
+        }
+    }
+}
+
+void game_init(Game* game)
+{
+    assert(game);
+    const size_t display_size = (size_t)width * height * sizeof(Color);
+
+    *game = (Game){
+        .fps = fps,
+        .display = (Color*)malloc(display_size),
+        .display_width = width,
+        .display_height = height,
+        .audio = NULL,
+        .audio_sample_rate = sample_rate,
+        .audio_channels = channels,
+    };
+}
+
+void game_render(Game* game)
+{
+    assert(game);
+
+    // Clear screen:
+    for (uint32_t pixel = 0; pixel < (uint32_t)(width * height); ++pixel)
+    {
+        game->display[pixel] = BLACK;
+    }
+
+    const Point a = {.x = 7, .y = 3};
+    const Point b = {.x = 12, .y = 37};
+    const Point c = {.x = 62, .y = 53};
+
+    draw_line(game, a, b, BLUE);
+    draw_line(game, c, b, GREEN);
+    draw_line(game, c, a, YELLOW);
+    
+    draw_point(game, a, WHITE);
+    draw_point(game, b, WHITE);
+    draw_point(game, c, WHITE);
+}
+
+void game_shutdown(Game* game)
+{
+    assert(game);
+
+    if (game->display)
+    {
+        free(game->display);
     }
 }

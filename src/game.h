@@ -1,13 +1,14 @@
 #ifndef GAME_H
 #define GAME_H
 
+#include <assert.h>
 #include <stdint.h>
 
 typedef struct
 {
-    uint8_t b;
-    uint8_t g;
     uint8_t r;
+    uint8_t g;
+    uint8_t b;
     uint8_t a;
 } Color;
 
@@ -25,6 +26,7 @@ typedef struct
 } Game;
 
 void game_init(Game* game);
-void game_render(Game* game, int x_offset, int y_offset);
+void game_render(Game* game);
+void game_shutdown(Game* game);
 
 #endif
