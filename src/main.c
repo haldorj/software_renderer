@@ -5,14 +5,15 @@
 #ifndef UNICODE
 #define UNICODE
 #endif
+#include <stdio.h>
 #include <windows.h>
 
 static void win32_set_bitmap_info(BITMAPINFO* bitmap_info, int width, int height);
-static void win32_update_window(Game* game,
-                                HDC device_context, BITMAPINFO* bitmap_info,
-                                RECT* client_rect, int x_dest, int y_dest);
-
-static LRESULT Wndproc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+static void win32_update_window(const Game* game,
+                                HDC device_context, const BITMAPINFO* bitmap_info,
+                                const RECT* client_rect, int x_dest, int y_dest);
+static uint64_t get_time_ms(void);
+static LRESULT wndproc(HWND window, UINT message, WPARAM w_param, LPARAM l_param);
 
 int WINAPI wWinMain(const HINSTANCE hInstance,
                     const HINSTANCE hPrevInstance,
@@ -24,32 +25,29 @@ int WINAPI wWinMain(const HINSTANCE hInstance,
     (void)nCmdShow;
 
     WNDCLASS window_class = {0};
-
     window_class.style = CS_OWNDC | CS_HREDRAW | CS_VREDRAW;
-    window_class.lpfnWndProc = Wndproc;
+    window_class.lpfnWndProc = wndproc;
     window_class.hInstance = hInstance;
-    // WindowClass.hIcon;
     window_class.lpszClassName = L"WindowClass";
 
     if (!RegisterClass(&window_class))
     {
+        OutputDebugStringA("Failed to register window class\n");
         return EXIT_FAILURE;
     }
 
-    OutputDebugStringA("Window class registered successfully\n");
-    HWND window = CreateWindowEx(
-        0,
-        window_class.lpszClassName,
-        L"Game",
-        WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        CW_USEDEFAULT,
-        NULL,
-        NULL,
-        hInstance,
-        NULL);
+    const HWND window = CreateWindowEx(0,
+                                       window_class.lpszClassName,
+                                       L"Game",
+                                       WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+                                       CW_USEDEFAULT,
+                                       CW_USEDEFAULT,
+                                       CW_USEDEFAULT,
+                                       CW_USEDEFAULT,
+                                       NULL,
+                                       NULL,
+                                       hInstance,
+                                       NULL);
 
     if (!window)
     {
@@ -57,11 +55,21 @@ int WINAPI wWinMain(const HINSTANCE hInstance,
         return EXIT_FAILURE;
     }
 
+    const uint64_t time_start = get_time_ms();
     Game game;
     game_init(&game);
+    const uint64_t time_end = get_time_ms();
+
+    const uint64_t time_diff = time_end - time_start;
+
+    char buffer[64];
+    if (snprintf(buffer, sizeof(buffer), "Game init time: %llu ms\n", time_diff))
+    {
+        OutputDebugStringA(buffer);
+    }
 
     BITMAPINFO bitmap_info = {0};
-    win32_set_bitmap_info(&bitmap_info, game.display_width, game.display_height);
+    win32_set_bitmap_info(&bitmap_info, (int)game.display_width, (int)game.display_height);
 
     MSG msg = {0};
     while (msg.message != WM_QUIT)
@@ -74,12 +82,13 @@ int WINAPI wWinMain(const HINSTANCE hInstance,
                 PAINTSTRUCT paint = {0};
                 const HDC device_context = BeginPaint(window, &paint);
 
-                int x = paint.rcPaint.left;
-                int y = paint.rcPaint.top;
+                const int client_x = paint.rcPaint.left;
+                const int client_y = paint.rcPaint.top;
                 RECT client_rect = {0};
                 GetClientRect(window, &client_rect);
 
-                win32_update_window(&game, device_context, &bitmap_info, &client_rect, x, y);
+                win32_update_window(
+                    &game, device_context, &bitmap_info, &client_rect, client_x, client_y);
                 EndPaint(window, &paint);
             }
 
@@ -102,7 +111,7 @@ int WINAPI wWinMain(const HINSTANCE hInstance,
     return EXIT_SUCCESS;
 }
 
-static void win32_set_bitmap_info(BITMAPINFO* bitmap_info, int width, int height)
+static void win32_set_bitmap_info(BITMAPINFO* bitmap_info, const int width, const int height)
 {
     assert(width > 0);
     assert(height > 0);
@@ -112,14 +121,14 @@ static void win32_set_bitmap_info(BITMAPINFO* bitmap_info, int width, int height
     bitmap_info->bmiHeader.biWidth = width;
     bitmap_info->bmiHeader.biHeight = -height;
     bitmap_info->bmiHeader.biPlanes = 1;
-    bitmap_info->bmiHeader.biBitCount = 32;
+    bitmap_info->bmiHeader.biBitCount = sizeof(Color) * CHAR_BIT;
     bitmap_info->bmiHeader.biCompression = BI_RGB;
 }
 
-static void win32_update_window(Game* game,
+static void win32_update_window(const Game* game,
                                 const HDC device_context,
-                                BITMAPINFO* bitmap_info,
-                                RECT* client_rect,
+                                const BITMAPINFO* bitmap_info,
+                                const RECT* client_rect,
                                 const int x_dest,
                                 const int y_dest)
 {
@@ -137,17 +146,33 @@ static void win32_update_window(Game* game,
 
     StretchDIBits(device_context,
                   x_dest, y_dest, window_width, window_height, // Source rectangle
-                  0, 0, (int)game->display_width, (int)game->display_height, // Destination rectangle
+                  0, 0, (int)game->display_width, (int)game->display_height,
+                  // Destination rectangle
                   game->display,
                   bitmap_info,
                   DIB_RGB_COLORS,
                   SRCCOPY);
 }
 
-LRESULT Wndproc(const HWND window,
+static uint64_t get_time_ms(void)
+{
+    static LARGE_INTEGER frequency = {0};
+
+    if (frequency.QuadPart == 0)
+    {
+        QueryPerformanceFrequency(&frequency);
+    }
+
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+
+    return (uint64_t)(counter.QuadPart * 1000 / frequency.QuadPart);
+}
+
+LRESULT wndproc(const HWND window,
                 const UINT message,
-                const WPARAM wParam,
-                const LPARAM lParam)
+                const WPARAM w_param,
+                const LPARAM l_param)
 {
     LRESULT result = 0;
 
@@ -167,8 +192,8 @@ LRESULT Wndproc(const HWND window,
         }
     default:
         {
-            OutputDebugStringA("default\n");
-            result = DefWindowProc(window, message, wParam, lParam);
+            //OutputDebugStringA("default\n");
+            result = DefWindowProc(window, message, w_param, l_param);
         }
     }
     return result;

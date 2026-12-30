@@ -25,7 +25,7 @@ typedef struct
 } Game;
 
 void game_init(Game* game);
-void game_render(Game* game);
-void game_shutdown(Game* game);
+void game_render(const Game* game);
+void game_shutdown(const Game* game);
 
 #endif
