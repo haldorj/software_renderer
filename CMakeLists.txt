@@ -3,9 +3,10 @@ cmake_minimum_required(VERSION 4.2.0)
 project(game C)
 
 add_executable(game
-    src/main.c
     src/game.c
     src/game.h
+    src/main.c
+    src/utils.h
 )
 
 target_compile_options(game PRIVATE

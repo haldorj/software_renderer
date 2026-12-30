@@ -1,7 +1,6 @@
 #ifndef GAME_H
 #define GAME_H
 
-#include <assert.h>
 #include <stdint.h>
 
 typedef struct
